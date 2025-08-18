@@ -1,0 +1,38 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+venv/
+
+# Project-specific files
+downloads/
+temp_*/
+test_*/
+output_*.mp4
+background.jpg
+merged_audio.mp3
+
+# Test files
+test_*.py
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Log files
+*.log
+
+inputs/*
+outputs/*
