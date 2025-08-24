@@ -91,6 +91,10 @@ l2v "*"
 l2v "*" --force
 ```
 
+> **Note**: Use quotes around the asterisk to prevent shell expansion: `l2v "*"`
+
+|
+
 ### Output
 
 - Input files: `inputs/filename.txt`
@@ -100,6 +104,7 @@ l2v "*" --force
 ## Customization
 
 ### Background Colors
+
 Edit `assets/colors.txt` to customize video background colors:
 
 ```
@@ -115,6 +120,7 @@ Edit `assets/colors.txt` to customize video background colors:
 - Add or remove colors as desired
 
 ### Character Overlay
+
 Replace `assets/character.png` with your custom character image:
 
 - **Position**: Centered on screen
