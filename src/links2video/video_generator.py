@@ -76,7 +76,7 @@ def merge_audio_files(audio_files: List[str], output_path: str) -> bool:
 
 def create_background_image(output_path: str, width: int = 1920, height: int = 1080) -> bool:
     """
-    Generate default background image.
+    Generate background image with random color and character overlay.
     
     Args:
         output_path: Output image path
@@ -87,27 +87,34 @@ def create_background_image(output_path: str, width: int = 1920, height: int = 1
         Whether generation was successful
     """
     try:
-        # Generate solid color background image with FFmpeg
-        cmd = [
-            'ffmpeg', '-y',
-            '-f', 'lavfi',
-            '-i', f'color=c=black:s={width}x{height}:d=1',
-            '-frames:v', '1',
-            output_path
-        ]
+        # Use the new background generator
+        from .background_generator import create_background_image as generate_bg
+        return generate_bg(output_path, width, height)
         
-        result = subprocess.run(cmd, capture_output=True, text=True)
-        
-        if result.returncode == 0:
-            print(f"✓ Background image generation completed: {output_path}")
-            return True
-        else:
-            print(f"✗ Background image generation failed: {result.stderr}")
-            return False
+    except ImportError:
+        print("Background generator not available, using fallback...")
+        # Fallback to simple FFmpeg generation
+        try:
+            cmd = [
+                'ffmpeg', '-y',
+                '-f', 'lavfi',
+                '-i', f'color=c=black:s={width}x{height}:d=1',
+                '-frames:v', '1',
+                output_path
+            ]
             
-    except Exception as e:
-        print(f"Error occurred during background image generation: {e}")
-        return False
+            result = subprocess.run(cmd, capture_output=True, text=True)
+            
+            if result.returncode == 0:
+                print(f"✓ Fallback background image generated: {output_path}")
+                return True
+            else:
+                print(f"✗ Background image generation failed: {result.stderr}")
+                return False
+                
+        except Exception as e:
+            print(f"Error occurred during background image generation: {e}")
+            return False
 
 
 def generate_video_from_audio(audio_path: str, background_image: str, output_video: str) -> bool:

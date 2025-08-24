@@ -6,95 +6,110 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is a **YouTube Links to Video Merger** that combines multiple YouTube videos into a single video. The application:
 
-1. Takes multiple YouTube video URLs
-2. Downloads audio/video content from each URL using yt-dlp
+1. Takes multiple YouTube video URLs from text files
+2. Downloads audio content from each URL using yt-dlp
 3. Merges all audio files into a single track using FFmpeg
-4. Creates a video file combining the merged audio with a background image
+4. Creates a video file with custom background and character overlay
 5. Outputs a final `.mp4` file
 
 ## Architecture
 
-The project is designed as a **FastAPI-based backend service** with the following core workflow:
+The project is designed as a **CLI-first tool** with the following core workflow:
 
-- **API Layer**: FastAPI with uvicorn server
+- **CLI Interface**: `l2v` command and `run.py` script
 - **Audio Processing**: yt-dlp for YouTube downloads, FFmpeg for audio/video manipulation
-- **Data Flow**: YouTube URLs → Content download → Audio merging → Video generation
+- **Visual Generation**: PIL/Pillow for custom background creation
+- **Data Flow**: Text files → URL extraction → Audio download → Background generation → Video creation
 
 ### Key Functions
+- `cli_main()`: Main CLI handler with wildcard support and --force option
+- `process_single_file(text_name, force)`: Process individual text files
 - `extract_urls_from_text(text_path)`: Extract YouTube URLs from text file
 - `download_audio_from_urls(urls, output_dir)`: Download audio from YouTube URLs using yt-dlp
-- `merge_audio_files(audio_files, output_path)`: Merge multiple audio files with FFmpeg
+- `create_background_image(output_path, width, height)`: Generate custom backgrounds with character overlay
 - `create_video_with_playlist(audio_files, output_video)`: Generate complete video from audio files
 
 ## Development Commands
 
-The project uses a standard Python package structure:
-- Python 3.9+ (specified in pyproject.toml)
-- Package installation: `pip install -e .`
-- Server execution: `python run.py`
-- Package import: `from src.links2video import ...`
+The project uses modern Python tooling:
+- **Python 3.9+** (specified in pyproject.toml)
+- **uv**: Modern Python package manager
+- **Package installation**: `uv sync` or `uv pip install -e .`
+- **CLI execution**: `l2v filename.txt` or `python run.py filename.txt`
+- **Package import**: `from src.links2video import ...`
 
-## API Specification
+## CLI Usage
 
-### POST /process
-Processes YouTube URLs and generates video output:
-
-**Request:**
-```json
-{
-  "urls": [
-    "https://www.youtube.com/watch?v=abc123",
-    "https://www.youtube.com/watch?v=def456"
-  ],
-  "prefer_official": true
-}
-```
-
-**Response:**
-```json
-{
-  "status": "success",
-  "output_video": "output_timestamp.mp4", 
-  "tracks": ["URL 1", "URL 2", ...],
-  "message": "Video generated successfully. File size: X.XMB"
-}
-```
-
-## CLI Mode Support
-
-The application also supports CLI mode for processing text files containing YouTube URLs:
-
+### Basic Commands
 ```bash
-python run.py cli <text_filename>
+# Process single file
+l2v 2024.04.txt
+
+# Process with force overwrite
+l2v 2024.04.txt --force
+
+# Process multiple files with wildcards
+l2v "*"
+l2v "*.txt"
+l2v "2024*.txt" --force
 ```
 
-- Input files should be placed in `inputs/` directory
-- Output videos will be saved in `outputs/` directory
-- Text file should contain one YouTube URL per line
+### Input/Output Structure
+- **Input files**: `inputs/filename.txt` (one YouTube URL per line)
+- **Output videos**: `outputs/filename.mp4`
+- **Asset files**: `assets/colors.txt` and `assets/character.png` for customization
+
+## Background Customization
+
+### Color Customization
+Edit `assets/colors.txt` to customize background colors:
+```
+#FFDE00
+#FF6C2B
+#C355B4
+...
+```
+- Each line should contain a hex color code
+- Random color is selected for each video generation
+
+### Character Customization
+- Replace `assets/character.png` with your custom character image
+- Character will be positioned at screen center (25% of screen height)
+- Supports PNG with transparency
 
 ## Dependencies & External Tools
 
-The project relies on external command-line tools:
+The project relies on:
 - **FFmpeg**: For audio merging and video generation
 - **yt-dlp**: For YouTube audio downloads
+- **PIL/Pillow**: For custom background image generation
 
 ## File Structure
 
-Standard Python package layout:
+Modern Python CLI package layout:
 ```
 links2video/
 ├── src/
 │   └── links2video/
-│       ├── __init__.py          # Package initialization
-│       ├── main.py              # FastAPI application
-│       ├── url_parser.py        # YouTube URL parsing from text files
-│       ├── url_downloader.py    # YouTube audio download
-│       └── video_generator.py   # Video generation and audio merging
-├── run.py               # Execution script
-├── pyproject.toml       # Project configuration and dependencies
-├── spec.md              # Technical specification
-├── CLAUDE.md            # Claude Code guidance
-├── downloads/           # Downloaded MP3 files directory (gitignored)
-├── output_*.mp4         # Generated video outputs (gitignored)
-└── background.jpg       # Auto-generated background image (gitignored)
+│       ├── __init__.py              # Package initialization
+│       ├── main.py                  # CLI application with argument parsing
+│       ├── url_parser.py            # YouTube URL parsing from text files
+│       ├── url_downloader.py        # YouTube audio download with yt-dlp
+│       ├── video_generator.py       # Video generation and audio merging
+│       └── background_generator.py  # Custom background image creation
+├── assets/
+│   ├── colors.txt                   # Custom color palette
+│   └── character.png                # Character overlay image
+├── inputs/                          # Input text files (user-created)
+├── outputs/                         # Output MP4 files (auto-generated)
+├── run.py                           # Direct execution script
+├── pyproject.toml                   # Project configuration and dependencies
+├── README.md                        # User documentation
+└── CLAUDE.md                        # Claude Code guidance
 ```
+
+# important-instruction-reminders
+Do what has been asked; nothing more, nothing less.
+NEVER create files unless they're absolutely necessary for achieving your goal.
+ALWAYS prefer editing an existing file to creating a new one.
+NEVER proactively create documentation files (*.md) or README files. Only create documentation files if explicitly requested by the User.

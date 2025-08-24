@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "links2video"
 version = "1.0.0"
-description = "Links to Video Generator - Convert YouTube URLs to a single video"
+description = "CLI tool for merging multiple YouTube videos into a single video with custom backgrounds"
 readme = "README.md"
 requires-python = ">=3.9"
 authors = [
@@ -24,14 +24,12 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
 ]
 dependencies = [
-    "fastapi>=0.104.0",
-    "uvicorn[standard]>=0.24.0",
     "requests>=2.31.0",
     "yt-dlp>=2023.10.13",
     "beautifulsoup4>=4.12.0",
-    "pydantic>=2.4.0",
     "paddlepaddle>=2.5.0",
-    "paddleocr>=2.7.0"
+    "paddleocr>=2.7.0",
+    "pillow>=10.0.0"
 ]
 
 [project.urls]
@@ -40,7 +38,7 @@ Repository = "https://github.com/kennycha/links2video.git"
 Issues = "https://github.com/kennycha/links2video/issues"
 
 [project.scripts]
-links2video = "links2video.main:main"
+l2v = "links2video.main:cli_main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

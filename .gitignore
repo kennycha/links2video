@@ -34,5 +34,6 @@ Thumbs.db
 # Log files
 *.log
 
+assets/*
 inputs/*
 outputs/*

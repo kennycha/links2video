@@ -1,130 +1,14 @@
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
 import os
 import shutil
-from typing import List, Dict
-import uvicorn
 from datetime import datetime
 
 from .url_downloader import download_audio_from_urls
 from .video_generator import create_video_with_playlist
 from .url_parser import extract_urls_from_text
 
-app = FastAPI(
-    title="Links to Video",
-    description="API for converting YouTube URL links into a single video",
-    version="1.0.0"
-)
 
-class URLsRequest(BaseModel):
-    urls: List[str]
-    prefer_official: bool = True
-
-class ProcessResponse(BaseModel):
-    status: str
-    output_video: str
-    tracks: List[str]
-    message: str = ""
-
-@app.get("/")
-async def root():
-    """Check API status"""
-    return {"message": "Links2Video API", "status": "running"}
-
-@app.post("/process", response_model=ProcessResponse)
-async def process_urls(request: URLsRequest):
-    """
-    Process YouTube URLs to generate a single video.
-    """
-    try:
-        # 1. URL validation
-        if not request.urls:
-            raise HTTPException(
-                status_code=400, 
-                detail="No URLs provided."
-            )
-        
-        # Basic YouTube URL validation
-        valid_urls = [url for url in request.urls if 'youtube.com/watch' in url or 'youtu.be/' in url]
-        if not valid_urls:
-            raise HTTPException(
-                status_code=400,
-                detail="No valid YouTube URLs found."
-            )
-        
-        print(f"Starting processing: {len(valid_urls)} URLs")
-        
-        url_titles = [f"URL {i+1}" for i in range(len(valid_urls))]
-        print(f"Processing URLs: {len(valid_urls)} URLs")
-        
-        # 3. Set up working directory
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        work_dir = f"temp_{timestamp}"
-        os.makedirs(work_dir, exist_ok=True)
-        
-        try:
-            # 4. Download audio from YouTube URLs
-            print(f"Downloading audio from YouTube URLs...")
-            audio_files = download_audio_from_urls(valid_urls, work_dir)
-            
-            if not audio_files:
-                raise HTTPException(
-                    status_code=500,
-                    detail="Audio download failed."
-                )
-            
-            # 5. Generate video
-            output_video = f"output_{timestamp}.mp4"
-            print("Generating video...")
-            
-            success = create_video_with_playlist(audio_files, output_video)
-            
-            if not success or not os.path.exists(output_video):
-                raise HTTPException(
-                    status_code=500,
-                    detail="Video generation failed."
-                )
-            
-            # 6. Success response
-            file_size = os.path.getsize(output_video) / (1024 * 1024)  # MB
-            message = f"Video generated successfully. File size: {file_size:.1f}MB"
-            
-            return ProcessResponse(
-                status="success",
-                output_video=output_video,
-                tracks=url_titles,
-                message=message
-            )
-            
-        finally:
-            # Clean up temporary files
-            if os.path.exists(work_dir):
-                shutil.rmtree(work_dir)
-                print(f"Cleaned up temporary directory: {work_dir}")
-    
-    except HTTPException:
-        raise
-    except Exception as e:
-        print(f"Error during processing: {str(e)}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Server error occurred: {str(e)}"
-        )
-
-@app.get("/health")
-async def health_check():
-    """Health check endpoint"""
-    return {"status": "healthy", "timestamp": datetime.now().isoformat()}
-
-def run_server(host="0.0.0.0", port=8000):
-    """Run FastAPI server"""
-    print("Starting Links to Video API...")
-    print(f"API documentation: http://{host}:{port}/docs")
-    
-    uvicorn.run(app, host=host, port=port, reload=False)
-
-def run_cli(text_name):
-    """Process playlist in CLI mode"""
+def process_single_file(text_name, force=False):
+    """Process a single text file containing YouTube URLs"""
     import asyncio
     
     async def process():
@@ -138,6 +22,15 @@ def run_cli(text_name):
             if not os.path.exists(text_path):
                 print(f"Text file not found: {text_path}")
                 return False
+            
+            # 3. Check if output file already exists
+            base_name = os.path.splitext(text_name)[0]
+            output_file = f"outputs/{base_name}.mp4"
+            
+            if os.path.exists(output_file) and not force:
+                print(f"Output file already exists: {output_file}")
+                print("Use --force to overwrite or remove the existing file.")
+                return "skip"
             
             print(f"Starting processing: {text_path}")
             
@@ -167,9 +60,6 @@ def run_cli(text_name):
                 print(f"Download complete: {len(audio_files)} files")
                 
                 # 5. Generate video
-                # Remove extension from text filename and change to .mp4
-                base_name = os.path.splitext(text_name)[0]
-                output_file = f"outputs/{base_name}.mp4"
                 
                 print(f"Generating video... (output: {output_file})")
                 
@@ -203,9 +93,80 @@ def run_cli(text_name):
     if not success:
         exit(1)
 
+def cli_main(args_list=None):
+    """Main CLI handler - processes arguments and handles wildcards"""
+    from pathlib import Path
+    import argparse
+    import glob
+    
+    parser = argparse.ArgumentParser(prog="l2v")
+    parser.add_argument("input_file", help="Filename or wildcard pattern (e.g., 2023.04.txt, *.txt, *)")
+    parser.add_argument("--force", action="store_true", help="Overwrite existing output files")
+    args = parser.parse_args(args_list)
+
+    # Project root = two levels up from main.py location (src/links2video/main.py -> links2video/)
+    project_root = Path(__file__).resolve().parent.parent.parent
+    inputs_dir = project_root / "inputs"
+    
+    # Handle wildcard patterns
+    if '*' in args.input_file:
+        if args.input_file == '*':
+            pattern = str(inputs_dir / "*.txt")
+        else:
+            pattern = str(inputs_dir / args.input_file)
+        
+        matching_files = glob.glob(pattern)
+        matching_files = [Path(f) for f in matching_files if Path(f).is_file()]
+        
+        if not matching_files:
+            print(f"No files match pattern: {args.input_file}")
+            exit(1)
+        
+        # Sort files by name
+        matching_files.sort(key=lambda x: x.name)
+        
+        print(f"Found files: {len(matching_files)}")
+        for i, file_path in enumerate(matching_files, 1):
+            print(f"  {i}. {file_path.name}")
+        print()
+        
+        # Process each file sequentially
+        success_count = 0
+        skip_count = 0
+        for i, file_path in enumerate(matching_files, 1):
+            print(f"[{i}/{len(matching_files)}] Processing: {file_path.name}")
+            try:
+                result = process_single_file(file_path.name, force=args.force)
+                if result == "skip":
+                    skip_count += 1
+                    print(f"⏸ {file_path.name} skipped (already exists)\n")
+                else:
+                    success_count += 1
+                    print(f"✓ {file_path.name} completed\n")
+            except SystemExit:
+                print(f"✗ {file_path.name} failed\n")
+                continue
+            except Exception as e:
+                print(f"✗ {file_path.name} error: {e}\n")
+                continue
+        
+        failed_count = len(matching_files) - success_count - skip_count
+        print(f"Processing completed: {success_count} success / {skip_count} skipped / {failed_count} failed")
+        
+    else:
+        # Process single file
+        input_path = inputs_dir / args.input_file
+
+        if not input_path.exists():
+            print(f"Input file does not exist: {input_path}")
+            exit(1)
+
+        print(f"Using input file: {input_path}")
+        process_single_file(args.input_file, force=args.force)
+
 def main():
-    """Default execution - server mode (backward compatibility)"""
-    run_server()
+    """Default execution - CLI mode"""
+    cli_main()
 
 if __name__ == "__main__":
     main()
